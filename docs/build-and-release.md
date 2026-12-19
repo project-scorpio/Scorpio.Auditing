@@ -1,6 +1,6 @@
 # 构建、版本与发布
 
-本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：本次只验证了本机环境变量模拟与本地源推送，没有在真实 GitHub Actions 云端运行，也没有发布到 nuget.org、MyGet 或 SonarCloud。
+本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` push 构建已验证成功（测试通过并上传测试/覆盖率 artifact），但云端 `dev`/tag 发布、真实 SonarCloud 扫描以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
 
 ## 入口与参数
 
@@ -73,7 +73,7 @@ Sonar 阶段只读取环境变量 `SONAR_TOKEN`，不会把令牌拼到命令行
 
 主流水线定义在 `.github/workflows/ci.yml`，旧的 `appveyor.yml` 已移除。Cake 暂时保留对 AppVeyor 环境变量的兼容分支用于过渡，但当前仓库不再由 AppVeyor 触发构建。
 
-workflow 在 `push` 到 `main`、`dev` 或 `v*` tag，以及面向 `main`、`dev` 的 `pull_request` 时运行，也支持 `workflow_dispatch`。单个 job 在 `windows-latest` 上执行：checkout 完整历史，安装 .NET SDK `10.0.100`，把 `Scorpio.Core` `v0.1.5` 克隆到仓库同级目录，运行 `./build.ps1`。workflow 只有 `contents: read` 权限，PR 的并发运行会自动取消旧运行。
+workflow 在 `push` 到 `main`、`dev` 或 `v*` tag，以及面向 `main`、`dev` 的 `pull_request` 时运行，也支持 `workflow_dispatch`。单个 job 在 `windows-latest` 上执行：checkout 完整历史，安装 .NET SDK `10.0.100`，把 `Scorpio.Core` `v0.1.5` 克隆到仓库同级目录，运行 `./build.ps1`。workflow 使用 `actions/checkout@v7`、`actions/setup-dotnet@v6`、`actions/upload-artifact@v7`，只有 `contents: read` 权限，PR 的并发运行会自动取消旧运行。
 
 | 触发 | 配置/版本 | 行为 |
 | --- | --- | --- |

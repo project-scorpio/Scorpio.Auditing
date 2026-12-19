@@ -17,6 +17,8 @@
 | GitHub Actions `push main` 默认入口模拟（`GITHUB_ACTIONS=true`、`GITHUB_EVENT_NAME=push`、`GITHUB_REF=refs/heads/main`、run 128，无令牌/密钥） | 退出 0；Clean → Sonar（无令牌回退）→ Build → Test → ReportGenerator；0 warning / 0 error，19 个测试通过；`artifacts/` 没有包，未发布 |
 | GitHub Actions `push dev` 默认入口模拟（ref `refs/heads/dev`、run 128，无 `SONAR_TOKEN`，测试用 `NUGET_API_KEY` 指向临时本地目录源） | 退出 0；Sonar 无令牌回退 Build/Test → ReportGenerator → Package → Publish；0 warning / 0 error，19 个测试通过；生成并推送 `Scorpio.Auditing 0.1.5-preview.1-dev.128`、`Scorpio.Auditing.AspNetCore 0.1.0-preview.1-dev.128`；`artifacts/` 有四个包；本地目录源最终有 2 个 `.nupkg`（目录源不保留 `.snupkg`），日志未出现测试密钥 |
 | GitHub Actions tag 默认入口模拟（`GITHUB_REF=refs/tags/v0.1.5`、run 129、temp 本地目录源） | 退出 0；Sonar 回退 → Package → Publish；0 warning / 0 error，19 个测试通过；生成并推送四个最终预览包（见下）；本地目录源有 2 个 `.nupkg` |
+| 真实 GitHub Actions `push main`，首轮迁移提交 `9ae3084`，[run 50478658415](https://github.com/project-scorpio/Scorpio.Auditing/actions/runs/50478658415) | 云端 `windows-latest` 全 job 成功（约 2m35s）；所有步骤通过。当时使用 `actions/*@v4`，出现 Node.js 20 弃用注解（被强制运行在 Node.js 24），随后将 action 升级到当前主版本 |
+| 真实 GitHub Actions `push main`，当前提交 `843133f`，[run 50479043013](https://github.com/project-scorpio/Scorpio.Auditing/actions/runs/50479043013) | 云端 `windows-latest` 全 job 成功（约 2m47s），checkout v7 / setup-dotnet v6 / upload-artifact v7 正常且 Node.js 20 弃用注解已消失。本仓库项目与测试构建 0 warning / 0 error；未改动的 `Scorpio.Core` 首次编译有两个目标各一次 `CS1574`（`ExtensibleOptionsExtensions.cs(26,30)` 的 XML cref 无法解析），不属于本次代码。10 + 9 个测试通过。仓库未配置 Actions secrets：日志中 `SONAR_TOKEN`、`NUGET_API_KEY` 为空，Sonar 明确跳过扫描，未生成或上传包（包上传步骤报告无文件并按配置忽略）；成功上传测试与覆盖率 artifact `test-results-2-1`（1,240,222 bytes） |
 | 隔离包模式还原、构建、测试、打包 | 在源码副本中设 `UseLocalProjectReferences=false`，仅用本地 feed 中已有的 `Scorpio 0.1.5`、`Scorpio.Utilities 0.1.5`、旧 `Scorpio.Auditing 0.1.5-preview.1` 与空的新 NuGet 缓存：还原、Release 构建、两个测试项目、两个源码项目 `dotnet pack --no-build` 全部成功；0 warning / 0 error，10 + 9 个测试通过；还原缓存确认使用的是 NuGet 包，本次新包没有在还原前被消费 |
 | 独立本地包安装 smoke（迁移基线） | 在仓库外独立样例工程中用本地 `artifacts/` 与 Core 的本地 0.1.5 feed 还原两个包，`dotnet run` 输出 `PACKAGE_SMOKE_OK`；确认解析到 `AuditingManager`、`SimpleLogAuditingStore`、`JsonAuditSerializer` |
 
@@ -41,7 +43,7 @@ tag 模拟生成的最终包（当时位于 `artifacts/`）：`Scorpio.Auditing.
 ## 未执行 / 发布前仍应做
 
 - 只验证了本地目录源模拟 `Publish`，未上传 nuget.org、MyGet 或团队其他真实源；本地目录源不保留 `.snupkg`，真实符号包服务的发布结果仍需在实际发布时确认。也没有验证真实 API Key 的权限、重复包冲突、回滚或发布后的公共源安装与升级链路。
-- 未执行真实的 GitHub Actions 云端构建与真实 `SONAR_TOKEN` 的 SonarCloud 扫描；PR、tag、每日版本和发布行为均由本机环境变量与临时本地目录源模拟，真实质量门禁、GitHub 托管 runner、网络、凭据与外部源仍需首次云端运行确认。仓库尚未配置 Actions secrets。`build.sh` 未在 Bash 中实跑，Windows PowerShell 5.1 下已执行；`dotnet` 的隔离包模式验证在临时副本完成，不改变完整工作区默认的项目模式。
+- 真实 GitHub Actions 的 `push main` 构建已运行成功（见上表）；但仓库尚未配置 Actions secrets，真实 `SONAR_TOKEN` 的 SonarCloud 扫描、真实 NuGet 源发布，以及云端 PR、`dev`、`v*` tag 的触发矩阵仍未执行，均由本机环境变量与临时本地目录源模拟。上线前仍需确认真实质量门禁、凭据权限与外部源。`build.sh` 未在 Bash 中实跑，Windows PowerShell 5.1 下已执行；`dotnet` 的隔离包模式验证在临时副本完成，不改变完整工作区默认的项目模式。
 - 独立本地包安装 smoke 只验证包引用、还原、运行与核心服务解析，不等于发布后完整功能、升级兼容或所有目标框架的安装验证。
 - 未做性能基准、长时间压力、进程崩溃、真实数据库/消息队列存储、生产日志系统脱敏审查。
 - 未执行旧应用自动迁移脚本；迁移为显式重设计，见 [从旧版迁移](migration-from-legacy.md)。

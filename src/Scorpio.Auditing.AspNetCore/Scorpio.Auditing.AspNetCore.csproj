@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyTitle>Scorpio Auditing ASP.NET Core integration</AssemblyTitle>
+    <Description>ASP.NET Core middleware and MVC / Razor Pages filters for Scorpio.Auditing.</Description>
+    <PackageTags>Scorpio;Auditing;AspNetCore;Middleware;Mvc;RazorPages</PackageTags>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Scorpio.Auditing\Scorpio.Auditing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Link="README.md" />
+  </ItemGroup>
+
+</Project>

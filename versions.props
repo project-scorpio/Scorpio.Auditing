@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <VersionMajor>0</VersionMajor>
+    <VersionMinor>1</VersionMinor>
+    <VersionPatch>5</VersionPatch>
+    <VersionBuild>0</VersionBuild>
+    <VersionSuffix>preview.1</VersionSuffix>
+    <VersionPrefix>$(VersionMajor).$(VersionMinor).$(VersionPatch)</VersionPrefix>
+    <AssemblyVersion>$(VersionPrefix).$(VersionBuild)</AssemblyVersion>
+    <FileVersion>$(VersionPrefix).$(VersionBuild)</FileVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyTitle>Scorpio.Auditing.Tests</AssemblyTitle>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Scorpio.Auditing\Scorpio.Auditing.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <Authors>Zidan.Wang</Authors>
+    <Company>Pluto Studio</Company>
+    <Copyright>Copyright © Pluto Studio 2015-2026</Copyright>
+    <Product>Scorpio.Auditing</Product>
+    <Description>Scorpio.Auditing provides opt-in audit trails for the Scorpio framework without changing application persistence.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://project-scorpio.github.io/Scorpio.Auditing/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/project-scorpio/Scorpio.Auditing</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <StandardTargetFrameworks>netstandard2.0;net10.0</StandardTargetFrameworks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

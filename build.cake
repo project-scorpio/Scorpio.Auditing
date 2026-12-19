@@ -35,10 +35,11 @@ Task("Test")
 
 Task("Sonar")
     .IsDependentOn("Clean")
-    .WithCriteria(() => service.Context.Environment.IsRunningOnAppVeyor)
+    .WithCriteria(() => service.Context.Environment.IsRunningOnCI)
     .Does(() =>
     {
         service.Sonar();
+        service.GenerateReports();
     });
 
 Task("Package")

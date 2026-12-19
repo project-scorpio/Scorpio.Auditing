@@ -21,7 +21,7 @@ public class PackageVersion
 
     public string GetVersionPrefix() => $"{_major}.{_minor}.{_patch}";
 
-    // Tag builds keep the checked-in suffix; AppVeyor "dev" builds add -dev.<build>.
+    // Tag builds keep the checked-in suffix; CI "dev" builds add -dev.<build>.
     public string GetVersionSuffix(bool isDaily, int buildNumber)
     {
         var suffix = string.IsNullOrWhiteSpace(_suffix) ? string.Empty : _suffix;

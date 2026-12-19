@@ -225,6 +225,19 @@ public class BuildService
         if (_context.Environment.IsPullRequest)
         {
             arguments.Append("/d:sonar.pullrequest.key=" + _context.Environment.PullRequestKey.ToString(CultureInfo.InvariantCulture));
+            if (_context.Environment.IsRunningOnGitHubActions)
+            {
+                // Setting any sonar.pullrequest.* parameter manually disables the scanner's
+                // GitHub Actions auto-detection, so provide the branch and base explicitly.
+                if (!string.IsNullOrWhiteSpace(_context.Environment.Branch))
+                {
+                    arguments.Append("/d:sonar.pullrequest.branch=" + _context.Environment.Branch);
+                }
+                if (!string.IsNullOrWhiteSpace(_context.Environment.BaseBranch))
+                {
+                    arguments.Append("/d:sonar.pullrequest.base=" + _context.Environment.BaseBranch);
+                }
+            }
         }
         else if (!string.IsNullOrWhiteSpace(_context.Environment.Branch))
         {

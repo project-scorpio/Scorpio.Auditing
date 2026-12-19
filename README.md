@@ -1,5 +1,7 @@
 # Scorpio.Auditing
 
+[![CI](https://github.com/project-scorpio/Scorpio.Auditing/actions/workflows/ci.yml/badge.svg)](https://github.com/project-scorpio/Scorpio.Auditing/actions/workflows/ci.yml)
+
 [Scorpio.Core](https://github.com/project-scorpio/Scorpio.Core) 的按需审计组件：在显式审计作用域内记录经代理的标记方法调用，或在 ASP.NET Core 请求边界记录 MVC / Razor Pages 动作，再由应用提供的 `IAuditingStore` 决定如何保存记录。
 
 当前为迁移后的预览版本：核心包 **`0.1.5-preview.1`**、ASP.NET Core 包 **`0.1.0-preview.1`**（两个包独立版本管理）。这是相对旧 `Scorpio.Auditing` 0.1.2 的有意破坏性重设计，不提供旧 API 或旧存储格式的二进制兼容。完整变化见 [从旧版迁移](docs/migration-from-legacy.md)。
@@ -159,7 +161,7 @@ app.Run();
 ./build.sh --openCoverage=false                  # Bash 环境
 ```
 
-默认目标还会生成可打开的 HTML 覆盖率报告（`.coverreports/index.html`）；自动化运行请加 `--openCoverage=false`。Cake 目标有 `Clean`、`Build`、`Test`、`Sonar`、`Package`、`Publish`、`Default`；本地不会执行 Sonar、打包或发布。AppVeyor 上 `dev` 分支非 PR 构建生成 `-dev.<build>` 每日包，tag 构建使用已提交版本后缀并发布；PR 不发布。配置 `SONAR_TOKEN` 后启用 SonarCloud，推送需要 `NUGET_API_KEY`（源可选 `NUGET_SOURCE` / `NUGET_SYMBOL_SOURCE`，并兼容旧变量名）。独立版本字段在 `versions.props`。
+默认目标还会生成可打开的 HTML 覆盖率报告（`.coverreports/index.html`）；自动化运行请加 `--openCoverage=false`。Cake 目标有 `Clean`、`Build`、`Test`、`Sonar`、`Package`、`Publish`、`Default`；本地不会执行 Sonar、打包或发布。CI 由 [GitHub Actions](.github/workflows/ci.yml) 运行：`dev` 分支非 PR 推送和 `v*` tag 触发构建并按条件发布，PR 与 `main` 推送只构建、测试和生成报告。`dev` 构建生成 `-dev.<run_number>` 每日包，tag 构建使用已提交版本后缀；PR 不发布。配置 `SONAR_TOKEN` 后启用 SonarCloud，推送需要 `NUGET_API_KEY`（源可选 `NUGET_SOURCE` / `NUGET_SYMBOL_SOURCE`，并兼容旧变量名）。独立版本字段在 `versions.props`。
 
 当前预览未上传至 nuget.org。`Scorpio` / `Scorpio.Utilities` 0.1.5 是从同级 Core 源码本地打包的依赖包（nuget.org 当前公开最新为 0.1.2）；从本地打包产物验证安装时，需把 `artifacts/` 与包含这两个 0.1.5 包的同级 Core 本地 feed 一并作为 NuGet 源。详细流程、版本规则和发布前置条件见 [构建、版本与发布](docs/build-and-release.md)，实测日志摘要见 [验证记录](docs/verification.md)。
 

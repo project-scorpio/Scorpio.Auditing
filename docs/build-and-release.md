@@ -86,7 +86,7 @@ workflow 在 `push` 到 `main`、`dev` 或 `v*` tag，以及面向 `main`、`dev
 
 `Checkout Scorpio.Core v0.1.5` 步骤会在同级目录缺少 Core 源项目时浅克隆 `https://github.com/project-scorpio/Scorpio.Core.git` 的 `v0.1.5` tag。这使 CI 默认走项目模式，让 ASP.NET Core 包消费本次刚构建的 Auditing，而不是要求先发布同版本包到源。
 
-构建结束后无论成功或失败，workflow 都用 `actions/upload-artifact@v4` 尝试上传测试与覆盖率报告（`TestResults/**`、`.coverreports/**`）以及包（`artifacts/*.nupkg`、`*.snupkg`）；没有文件时忽略，保留 14 天。artifact 名称带 `run_number` 与 `run_attempt`，同一提交重跑不会覆盖旧尝试。
+ 构建结束后无论成功或失败，workflow 都用 `actions/upload-artifact@v7` 尝试上传测试与覆盖率报告（`TestResults/**`、`.coverreports/**`）以及包（`artifacts/*.nupkg`、`*.snupkg`）；没有文件时忽略，保留 14 天。artifact 名称带 `run_number` 与 `run_attempt`，同一提交重跑不会覆盖旧尝试。
 
 ### 需要在 GitHub 配置的 Secrets
 

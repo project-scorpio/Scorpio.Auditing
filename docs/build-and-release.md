@@ -1,6 +1,6 @@
 # 构建、版本与发布
 
-本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` push 构建已验证成功（测试通过并上传测试/覆盖率 artifact），但云端 `dev`/tag 发布、真实 SonarCloud 扫描以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
+本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` 构建与手动触发已验证成功（测试通过、上传测试/覆盖率 artifact，并用真实 `SONAR_TOKEN` 完成 SonarCloud 扫描和结果上传）；但 SonarCloud Quality Gate 当前仍为 `ERROR`（新增覆盖率 `14.7%` 低于 `80%`，新增安全评级 `4`，唯一安全漏洞来自未改动的 `Scorpio.Core`），云端 `dev`/tag 发布以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
 
 ## 入口与参数
 
@@ -40,7 +40,7 @@ Cake 参数使用 `--target=...`、`--configuration=...` 形式；`--configurati
 
 ### SonarCloud
 
-Sonar 阶段只读取环境变量 `SONAR_TOKEN`，不会把令牌拼到命令行或打印。项目键为 `project-scorpio_Scorpio.Auditing`，组织为 `project-scorpio`，OpenCover 报告路径同时写入 scanner 参数。PR 构建传入 `sonar.pullrequest.key`；在 GitHub Actions 上还会显式传入 `sonar.pullrequest.branch` 与 `sonar.pullrequest.base`（手动传入任一 PR 参数会关闭 scanner 的自动探测）；其他分支传入 `sonar.branch.name`。本次未持真实令牌执行扫描，真实 SonarCloud 质量门禁仍需在 GitHub Actions 配置令牌后确认。
+Sonar 阶段只读取环境变量 `SONAR_TOKEN`，不会把令牌拼到命令行或打印。项目键为 `project-scorpio_Scorpio.Auditing`，组织为 `project-scorpio`，OpenCover 报告路径同时写入 scanner 参数。PR 构建传入 `sonar.pullrequest.key`；在 GitHub Actions 上还会显式传入 `sonar.pullrequest.branch` 与 `sonar.pullrequest.base`（手动传入任一 PR 参数会关闭 scanner 的自动探测）；其他分支传入 `sonar.branch.name`。已在真实 GitHub Actions 中使用真实 `SONAR_TOKEN` 完成 `main` 扫描并上传分析结果（`ANALYSIS SUCCESSFUL`）；质量门禁当前未通过，详情见[验证记录](verification.md)。
 
 ## 依赖模式
 

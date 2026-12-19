@@ -1,13 +1,13 @@
+#!/usr/bin/env pwsh
 [CmdletBinding()]
 param(
-    [ValidateSet('InstallSdk','Restore','Build','Test','Pack','Publish')]
-    [string[]]$Target = @(),
-    [ValidateSet('Debug','Release')]
-    [string]$Configuration = 'Release',
-    [switch]$TestAllFrameworks
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$CakeArguments = @()
 )
 
-$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ErrorActionPreference = 'Stop'
+$RepoRoot = $PSScriptRoot
+Set-Location -LiteralPath $RepoRoot
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -17,109 +17,66 @@ try {
 function Read-RequiredSdk {
     $defaultVersion = '10.0.100'
     $configPath = Join-Path $RepoRoot 'build.config'
-    if (-not (Test-Path $configPath)) { return $defaultVersion }
+    if (-not (Test-Path -LiteralPath $configPath)) { return $defaultVersion }
     $match = Select-String -Path $configPath -Pattern '^\s*DOTNET_VERSION=(.+?)\s*$' | Select-Object -First 1
     if ($match -and $match.Matches[0].Groups[1].Value) { return $match.Matches[0].Groups[1].Value.Trim() }
     return $defaultVersion
 }
 
-function Get-SdkVersion {
-    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
-    if (-not $dotnet) { return $null }
+function Get-DotNetVersion {
+    param([string]$Executable = 'dotnet')
     try {
-        $version = (& dotnet --version 2>$null | Select-Object -First 1)
-        if ($version) { return [System.Version]($version.ToString().Trim()) }
+        $lines = & $Executable --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $lines) {
+            $line = ($lines | Select-Object -First 1).ToString().Trim()
+            return [version]$line
+        }
     } catch {
     }
     return $null
 }
 
-function Ensure-Sdk {
+function Ensure-DotNet {
     param([string]$RequiredVersion)
-    $required = [System.Version]$RequiredVersion
-    $current = Get-SdkVersion
-    if ($current -and ($current.CompareTo($required) -ge 0)) { return }
 
+    $required = [version]$RequiredVersion
+    $current = Get-DotNetVersion
+    if ($current -and $current.CompareTo($required) -ge 0) { return }
+
+    Write-Host "Installing .NET SDK $RequiredVersion into $RepoRoot\.dotnet ..."
     $installDir = Join-Path $RepoRoot '.dotnet'
     New-Item -ItemType Directory -Force -Path $installDir | Out-Null
     $installer = Join-Path $installDir 'dotnet-install.ps1'
-    if (-not (Test-Path $installer)) {
-        (New-Object System.Net.WebClient).DownloadFile('https://dot.net/v1/dotnet-install.ps1', $installer)
+    if (-not (Test-Path -LiteralPath $installer)) {
+        $webClient = New-Object System.Net.WebClient
+        $webClient.DownloadFile('https://dot.net/v1/dotnet-install.ps1', $installer)
     }
+
     & $installer -Version $RequiredVersion -InstallDir $installDir -NoPath
 
-    $dotnetExe = Join-Path $installDir 'dotnet.exe'
-    if (-not (Test-Path $dotnetExe)) { throw "Failed to install .NET SDK $RequiredVersion" }
-    $installedVersion = (& $dotnetExe --version 2>$null | Select-Object -First 1)
-    if (-not $installedVersion) { throw "Failed to install .NET SDK $RequiredVersion" }
+    $dotnetExe = if ($env:OS -eq 'Windows_NT') { Join-Path $installDir 'dotnet.exe' } else { Join-Path $installDir 'dotnet' }
+    $installedVersion = if (Test-Path -LiteralPath $dotnetExe) { Get-DotNetVersion -Executable $dotnetExe } else { $null }
+    if (-not $installedVersion -or $installedVersion.CompareTo($required) -lt 0) {
+        throw "Failed to install .NET SDK $RequiredVersion into $installDir."
+    }
 
     $env:DOTNET_ROOT = $installDir
-    $env:PATH = "$installDir$([IO.Path]::PathSeparator)$env:PATH"
+    $separator = [IO.Path]::PathSeparator
+    $env:PATH = "$installDir$separator$env:PATH"
 }
 
-function Invoke-DotNet {
-    param([string[]]$Cmd)
-    & dotnet @Cmd
-    if ($LASTEXITCODE -ne 0) { throw "Command failed: dotnet $($Cmd -join ' ')" }
+function Invoke-Checked {
+    param([string[]]$Command)
+    Write-Host "> dotnet $($Command -join ' ')"
+    & dotnet @Command
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-function Get-PackageVersion {
-    [xml]$versionProps = Get-Content -Raw (Join-Path $RepoRoot 'versions.props')
-    $major = $versionProps.Project.PropertyGroup.VersionMajor
-    $minor = $versionProps.Project.PropertyGroup.VersionMinor
-    $patch = $versionProps.Project.PropertyGroup.VersionPatch
-    $suffix = $versionProps.Project.PropertyGroup.VersionSuffix
-    $prefix = "$major.$minor.$patch"
-    if ($suffix) { return "$prefix-$suffix" }
-    return $prefix
-}
+Ensure-DotNet -RequiredVersion (Read-RequiredSdk)
 
-$solution = Get-ChildItem -Path $RepoRoot -Filter '*.sln' -File | Select-Object -First 1
-if (-not $solution) { throw "No solution file found in $RepoRoot" }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
 
-$isTag = ($env:APPVEYOR_REPO_TAG -eq 'true')
-if ($Target.Count -eq 0) {
-    $Target = @('Restore', 'Build', 'Test')
-    if ($isTag) { $Target = @('Restore', 'Build', 'Test', 'Pack', 'Publish') }
-}
-
-Ensure-Sdk -RequiredVersion (Read-RequiredSdk)
-
-foreach ($item in $Target) {
-    switch ($item) {
-        'InstallSdk' {
-            Ensure-Sdk -RequiredVersion (Read-RequiredSdk)
-        }
-        'Restore' {
-            $cmd = @('restore', $solution.FullName)
-            if ($env:NUGET_CONFIG_FILE) { $cmd += @('--configfile', $env:NUGET_CONFIG_FILE) }
-            Invoke-DotNet $cmd
-        }
-        'Build' {
-            Invoke-DotNet @('build', $solution.FullName, '-c', $Configuration)
-        }
-        'Test' {
-            $cmd = @('test', $solution.FullName, '-c', $Configuration, '--no-build')
-            if (-not $TestAllFrameworks) { $cmd += @('-f', 'net10.0') }
-            Invoke-DotNet $cmd
-        }
-        'Pack' {
-            $artifacts = Join-Path $RepoRoot 'artifacts'
-            New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
-            $version = Get-PackageVersion
-            Invoke-DotNet @('pack', $solution.FullName, '-c', $Configuration, '--no-build', '-o', $artifacts, "-p:Version=$version", "-p:PackageVersion=$version", '-p:IncludeSymbols=true', '-p:SymbolPackageFormat=snupkg')
-        }
-        'Publish' {
-            if (-not $isTag) { throw 'Publish is only enabled for tag builds.' }
-            $source = if ($env:NUGET_SOURCE) { $env:NUGET_SOURCE } else { 'https://www.myget.org/F/project-scorpio/api/v2/package' }
-            $apiKey = $env:NUGET_API_KEY
-            if (-not $apiKey) { throw 'NUGET_API_KEY environment variable is required to publish.' }
-            $artifacts = Join-Path $RepoRoot 'artifacts'
-            Get-ChildItem -Path $artifacts -Filter '*.nupkg' -File |
-                Where-Object { $_.Name -notlike '*.symbols.nupkg' } |
-                ForEach-Object {
-                    Invoke-DotNet @('nuget', 'push', $_.FullName, '--source', $source, '--api-key', $apiKey, '--skip-duplicate')
-                }
-        }
-    }
-}
+Invoke-Checked @('tool', 'restore')
+Invoke-Checked @('tool', 'run', 'dotnet-cake', '--', './build.cake', '--bootstrap')
+Invoke-Checked (@('tool', 'run', 'dotnet-cake', '--', './build.cake') + $CakeArguments)

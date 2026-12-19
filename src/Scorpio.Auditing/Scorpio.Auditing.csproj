@@ -1,14 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <VersionPrefix>$(ScorpioAuditingVersionPrefix)</VersionPrefix>
+    <VersionSuffix>$(ScorpioAuditingVersionSuffix)</VersionSuffix>
+    <AssemblyVersion>$(ScorpioAuditingAssemblyVersion)</AssemblyVersion>
+    <FileVersion>$(ScorpioAuditingFileVersion)</FileVersion>
     <AssemblyTitle>Scorpio Auditing</AssemblyTitle>
     <Description>Opt-in audit scopes, method interception and extensible audit stores for the Scorpio framework.</Description>
     <PackageTags>Scorpio;Auditing;Audit;AOP;Modularity</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Scorpio" />
+  <ItemGroup Condition="'$(UseLocalProjectReferences)' == 'true'">
+    <ProjectReference Include="$(ScorpioCoreProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalProjectReferences)' != 'true'">
+    <PackageReference Include="Scorpio" VersionOverride="$(ScorpioNuGetVersion)" />
   </ItemGroup>
 
   <ItemGroup>

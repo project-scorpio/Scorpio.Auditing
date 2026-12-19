@@ -1,12 +1,36 @@
 <Project>
+  <!--
+    Each package owns its version fields below. Bump only the package that changed.
+    The "Scorpio" and "Scorpio.Auditing" NuGet dependency versions are declared separately
+    so package metadata never follows a local development version.
+  -->
   <PropertyGroup>
-    <VersionMajor>0</VersionMajor>
-    <VersionMinor>1</VersionMinor>
-    <VersionPatch>5</VersionPatch>
-    <VersionBuild>0</VersionBuild>
-    <VersionSuffix>preview.1</VersionSuffix>
-    <VersionPrefix>$(VersionMajor).$(VersionMinor).$(VersionPatch)</VersionPrefix>
-    <AssemblyVersion>$(VersionPrefix).$(VersionBuild)</AssemblyVersion>
-    <FileVersion>$(VersionPrefix).$(VersionBuild)</FileVersion>
+    <!-- Scorpio.Auditing -->
+    <ScorpioAuditingVersionMajor>0</ScorpioAuditingVersionMajor>
+    <ScorpioAuditingVersionMinor>1</ScorpioAuditingVersionMinor>
+    <ScorpioAuditingVersionPatch>5</ScorpioAuditingVersionPatch>
+    <ScorpioAuditingVersionSuffix>preview.1</ScorpioAuditingVersionSuffix>
+    <ScorpioAuditingVersionBuild>0</ScorpioAuditingVersionBuild>
+    <ScorpioAuditingVersionPrefix>$(ScorpioAuditingVersionMajor).$(ScorpioAuditingVersionMinor).$(ScorpioAuditingVersionPatch)</ScorpioAuditingVersionPrefix>
+    <!-- AssemblyVersion stays compatible within a package line; FileVersion carries the build. -->
+    <ScorpioAuditingAssemblyVersion>$(ScorpioAuditingVersionPrefix).0</ScorpioAuditingAssemblyVersion>
+    <ScorpioAuditingFileVersion>$(ScorpioAuditingVersionPrefix).$(ScorpioAuditingVersionBuild)</ScorpioAuditingFileVersion>
+
+    <!-- Scorpio.Auditing.AspNetCore (released independently from the core package) -->
+    <ScorpioAuditingAspNetCoreVersionMajor>0</ScorpioAuditingAspNetCoreVersionMajor>
+    <ScorpioAuditingAspNetCoreVersionMinor>1</ScorpioAuditingAspNetCoreVersionMinor>
+    <ScorpioAuditingAspNetCoreVersionPatch>0</ScorpioAuditingAspNetCoreVersionPatch>
+    <ScorpioAuditingAspNetCoreVersionSuffix>preview.1</ScorpioAuditingAspNetCoreVersionSuffix>
+    <ScorpioAuditingAspNetCoreVersionBuild>0</ScorpioAuditingAspNetCoreVersionBuild>
+    <ScorpioAuditingAspNetCoreVersionPrefix>$(ScorpioAuditingAspNetCoreVersionMajor).$(ScorpioAuditingAspNetCoreVersionMinor).$(ScorpioAuditingAspNetCoreVersionPatch)</ScorpioAuditingAspNetCoreVersionPrefix>
+    <ScorpioAuditingAspNetCoreAssemblyVersion>$(ScorpioAuditingAspNetCoreVersionPrefix).0</ScorpioAuditingAspNetCoreAssemblyVersion>
+    <ScorpioAuditingAspNetCoreFileVersion>$(ScorpioAuditingAspNetCoreVersionPrefix).$(ScorpioAuditingAspNetCoreVersionBuild)</ScorpioAuditingAspNetCoreFileVersion>
+  </PropertyGroup>
+
+  <!-- NuGet dependency pins. These are package versions, not local project versions. -->
+  <PropertyGroup>
+    <ScorpioNuGetVersion>0.1.5</ScorpioNuGetVersion>
+    <ScorpioAuditingNuGetVersion>$(ScorpioAuditingVersionPrefix)</ScorpioAuditingNuGetVersion>
+    <ScorpioAuditingNuGetVersion Condition="'$(ScorpioAuditingVersionSuffix)' != ''">$(ScorpioAuditingVersionPrefix)-$(ScorpioAuditingVersionSuffix)</ScorpioAuditingNuGetVersion>
   </PropertyGroup>
 </Project>

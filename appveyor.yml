@@ -1,0 +1,23 @@
+version: 0.1.0.{build}
+configuration: Release
+image: Visual Studio 2022
+
+pull_requests:
+  do_not_increment_build_number: true
+
+# The repository builds against the matching Core source checkout. This keeps
+# daily packages self-contained: ASP.NET Core can consume the freshly built
+# Auditing package version instead of waiting for it to be published first.
+# Update both the tag and ScorpioNuGetVersion in versions.props when upgrading.
+install:
+  - ps: |
+      $core = Join-Path (Split-Path $env:APPVEYOR_BUILD_FOLDER -Parent) 'Scorpio.Core'
+      if (-not (Test-Path (Join-Path $core 'src\Scorpio\Scorpio.csproj'))) {
+        git clone --depth 1 --branch v0.1.5 https://github.com/project-scorpio/Scorpio.Core.git $core
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to clone Scorpio.Core v0.1.5.' }
+      }
+
+build_script:
+  - ps: .\build.ps1
+
+test: off

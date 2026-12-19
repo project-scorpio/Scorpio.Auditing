@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <VersionPrefix>$(ScorpioAuditingAspNetCoreVersionPrefix)</VersionPrefix>
+    <VersionSuffix>$(ScorpioAuditingAspNetCoreVersionSuffix)</VersionSuffix>
+    <AssemblyVersion>$(ScorpioAuditingAspNetCoreAssemblyVersion)</AssemblyVersion>
+    <FileVersion>$(ScorpioAuditingAspNetCoreFileVersion)</FileVersion>
     <AssemblyTitle>Scorpio Auditing ASP.NET Core integration</AssemblyTitle>
     <Description>ASP.NET Core middleware and MVC / Razor Pages filters for Scorpio.Auditing.</Description>
     <PackageTags>Scorpio;Auditing;AspNetCore;Middleware;Mvc;RazorPages</PackageTags>
@@ -12,8 +16,12 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(UseLocalProjectReferences)' == 'true'">
     <ProjectReference Include="..\Scorpio.Auditing\Scorpio.Auditing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseLocalProjectReferences)' != 'true'">
+    <PackageReference Include="Scorpio.Auditing" VersionOverride="$(ScorpioAuditingNuGetVersion)" />
   </ItemGroup>
 
   <ItemGroup>

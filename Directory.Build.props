@@ -3,5 +3,14 @@
   <Import Project="common.props" />
   <PropertyGroup>
     <SourceRoot>$(MSBuildThisFileDirectory)</SourceRoot>
+    <!--
+      A local checkout with a sibling Scorpio.Core builds from source by default.
+      Standalone checkouts, CI and package consumers resolve the published NuGet
+      packages instead. Override UseLocalProjectReferences explicitly if needed;
+      packing keeps the already-built dependency mode so the nuspec matches it.
+    -->
+    <ScorpioCoreProject Condition="'$(ScorpioCoreProject)' == ''">$(MSBuildThisFileDirectory)..\Scorpio.Core\src\Scorpio\Scorpio.csproj</ScorpioCoreProject>
+    <UseLocalProjectReferences Condition="'$(UseLocalProjectReferences)' == '' and Exists('$(ScorpioCoreProject)')">true</UseLocalProjectReferences>
+    <UseLocalProjectReferences Condition="'$(UseLocalProjectReferences)' == ''">false</UseLocalProjectReferences>
   </PropertyGroup>
 </Project>

@@ -2,7 +2,7 @@
 
 [Scorpio.Core](https://github.com/project-scorpio/Scorpio.Core) 的按需审计组件：在显式审计作用域内记录经代理的标记方法调用，或在 ASP.NET Core 请求边界记录 MVC / Razor Pages 动作，再由应用提供的 `IAuditingStore` 决定如何保存记录。
 
-当前为迁移后的**预览版本 `0.1.5-preview.1`**。这是相对旧 `Scorpio.Auditing` 0.1.2 的有意破坏性重设计，不提供旧 API 或旧存储格式的二进制兼容。完整变化见 [从旧版迁移](docs/migration-from-legacy.md)。
+当前为迁移后的预览版本：核心包 **`0.1.5-preview.1`**、ASP.NET Core 包 **`0.1.0-preview.1`**（两个包独立版本管理）。这是相对旧 `Scorpio.Auditing` 0.1.2 的有意破坏性重设计，不提供旧 API 或旧存储格式的二进制兼容。完整变化见 [从旧版迁移](docs/migration-from-legacy.md)。
 
 ## 包
 
@@ -151,17 +151,17 @@ app.Run();
 
 ## 构建、测试与打包
 
-需要 .NET SDK 10.0 或更高；`net10.0` 是可执行的现代目标，`netstandard2.0` 是兼容资产。
+需要 .NET SDK 10.0 或更高（`build.config` 中的 10.0.100 是最低版本；系统 SDK 已满足时沿用，缺失或过旧时安装到仓库本地 `.dotnet/`）；`net10.0` 是可执行的现代目标，`netstandard2.0` 是兼容资产。在完整工作区中默认引用同级 Core 源码；独立 checkout / 包模式使用版本化的 NuGet 依赖。
 
 ```powershell
-dotnet restore Scorpio.Auditing.sln
-dotnet build Scorpio.Auditing.sln -c Release
-dotnet test test/Scorpio.Auditing.Tests/Scorpio.Auditing.Tests.csproj -c Release --no-build -f net10.0
-dotnet test test/Scorpio.Auditing.AspNetCore.Tests/Scorpio.Auditing.AspNetCore.Tests.csproj -c Release --no-build -f net10.0
-./build.ps1 -Target Pack # 生成 artifacts/ 下的 nupkg 与 snupkg
+./build.ps1 --openCoverage=false                 # Clean → Build → Test → 覆盖率报告
+./build.ps1 --target=Build --configuration=Release
+./build.sh --openCoverage=false                  # Bash 环境
 ```
 
-`build.ps1` 也支持 `Restore`、`Build`、`Test`、`Publish`、`InstallSdk` 目标；`Publish` 仅用于带 `NUGET_API_KEY` 的标签构建，本次迁移未执行正式发布。当前预览未上传至 nuget.org。`Scorpio` / `Scorpio.Utilities` 0.1.5 也是本次从同级 Core 源码本地打包的依赖包（nuget.org 当前公开最新为 0.1.2）；从本地打包产物验证安装时需把 `artifacts/` 与包含这两个 0.1.5 包的同级 Core 本地 feed 一并作为 NuGet 源。验证记录见 [验证记录](docs/verification.md)。
+默认目标还会生成可打开的 HTML 覆盖率报告（`.coverreports/index.html`）；自动化运行请加 `--openCoverage=false`。Cake 目标有 `Clean`、`Build`、`Test`、`Sonar`、`Package`、`Publish`、`Default`；本地不会执行 Sonar、打包或发布。AppVeyor 上 `dev` 分支非 PR 构建生成 `-dev.<build>` 每日包，tag 构建使用已提交版本后缀并发布；PR 不发布。配置 `SONAR_TOKEN` 后启用 SonarCloud，推送需要 `NUGET_API_KEY`（源可选 `NUGET_SOURCE` / `NUGET_SYMBOL_SOURCE`，并兼容旧变量名）。独立版本字段在 `versions.props`。
+
+当前预览未上传至 nuget.org。`Scorpio` / `Scorpio.Utilities` 0.1.5 是从同级 Core 源码本地打包的依赖包（nuget.org 当前公开最新为 0.1.2）；从本地打包产物验证安装时，需把 `artifacts/` 与包含这两个 0.1.5 包的同级 Core 本地 feed 一并作为 NuGet 源。详细流程、版本规则和发布前置条件见 [构建、版本与发布](docs/build-and-release.md)，实测日志摘要见 [验证记录](docs/verification.md)。
 
 ## 文档
 
@@ -170,6 +170,7 @@ dotnet test test/Scorpio.Auditing.AspNetCore.Tests/Scorpio.Auditing.AspNetCore.T
 - [隐私、脱敏与资源边界](docs/privacy-and-limits.md)
 - [从旧版迁移（breaking changes 对照）](docs/migration-from-legacy.md)
 - [生产部署、存储与故障顺序](docs/deployment.md)
+- [构建、版本与发布](docs/build-and-release.md)
 - [验证记录](docs/verification.md)
 
 ## 许可证

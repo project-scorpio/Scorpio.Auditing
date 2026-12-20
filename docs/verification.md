@@ -41,10 +41,19 @@ tag 模拟生成的最终包（当时位于 `artifacts/`）：`Scorpio.Auditing.
 
 注意：`Scorpio.Auditing` 不打包或实现动态代理；真实代理的可用性取决于宿主接入的 Scorpio.Aspect 适配。该 smoke 使用本地 AspectCore 适配源码，未宣称 Castle/Autofac 适配已经验证，也未执行本地包在独立样例宿主的完整请求链路测试或全矩阵安装测试。
 
+## 2026-12-20：覆盖率口径、边界测试与 SonarCloud
+
+- **原问题**：CI 会把 `Scorpio.Core` `v0.1.5` 检出到 `D:\a\Scorpio.Auditing\Scorpio.Core` 做项目引用。SonarScanner 的根目录是父目录，原 `coverlet.runsettings`、ReportGenerator 与 Sonar 范围因而把兄弟 Core 源码和 `build.ps1` 也计入。旧报告的新代码覆盖率 `14.7%` 与安全评级 `D` 主要来自外部 Core，而非 Auditing 的发布逻辑；旧记录保留为历史。
+- **统计范围修正**（提交 `cc7888a`）：`coverlet.runsettings` 正向包含 Auditing 两个产品程序集并排除同级 Core/测试；ReportGenerator 正向过滤两个自有程序集；Sonar `exclusions` 排除 `**/Scorpio.Core/**` 等构建目录，`sonar.coverage.exclusions` 排除 PowerShell/Bash/CMD 构建脚本；仅非 `main` 分支附加 `sonar.branch.name`。
+- **补充真实边界测试**（同一提交，新增 `test/Scorpio.Auditing.Tests/CoreAuditingEdgeTests.cs`）：只针对自身未覆盖行为，覆盖属性解析（基类/接口/属性继承与覆盖、忽略、重复、类型不匹配、不可变特性）、脱敏器边界、参数/返回值脱敏、执行后审计（成功/异常/空参数/null、同步/异步、泛型/非泛型、异常重新抛出）、存储失败与开关、作用域/嵌套/跨异步上下文、注册与拦截器边界。未改产品代码语义、未改外部 Core 源码，也未用排除业务代码的方式虚增覆盖率。
+- **本地验证**：修改后运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 --openCoverage=false` 退出 0，所有测试通过；新的 HTML 报告只包含 2 个产品程序集，共 20 个类/文件参与统计。行覆盖 `727/831 = 87.4%`（未覆盖 104 行），分支覆盖 `352/428 = 82.2%`，达到 Sonar way 的 `≥ 80%` 行覆盖线。老记录中的 19 个测试和 63.3% 左右含 Core/基础设施口径为修正前历史。
+- **真实 CI 与 SonarCloud**：提交 `cc7888a` 在真实 `windows-latest` 上完整成功，`ANALYSIS SUCCESSFUL`。`project-scorpio_Scorpio.Auditing` 的 `main` 分支（项目主分支）质量门禁 `OK`；总体覆盖率 `87.4%`，无阻断/严重/主要问题，0 个安全漏洞，重复率 `0.0%`。此前的 Core `StringExtensions.cs` 漏洞与覆盖率归因已不再计入本项目报告。最终提交与后续文档提交的校验以 GitHub Actions / SonarCloud 为准。
+- **剩余边界**：仍不从 nuget.org 发布；`build.sh` 未在 Bash 实跑；非 Windows runner、真实发布源与发布后独立宿主全矩阵仍未验证。这些与本次覆盖率口径修复相互独立。
+
 ## 未执行 / 发布前仍应做
 
 - 只验证了本地目录源模拟 `Publish`，未上传 nuget.org、MyGet 或团队其他真实源；本地目录源不保留 `.snupkg`，真实符号包服务的发布结果仍需在实际发布时确认。也没有验证真实 API Key 的权限、重复包冲突、回滚或发布后的公共源安装与升级链路。
-- 真实 GitHub Actions 的 `main` 构建与手动触发已成功运行，真实 `SONAR_TOKEN` 的 SonarCloud CI 扫描已上传分析结果（见上表）；但 SonarCloud Quality Gate 当前为 `ERROR`，需处理 Core 的安全漏洞并提升新增覆盖率或与维护者确定合适的门禁阈值。真实 `NUGET_API_KEY` / `NUGET_SOURCE` 发布，以及云端 PR、`dev`、`v*` tag 的触发矩阵仍未执行，发布路径仅由本机环境变量与临时本地目录源模拟。上线前仍需确认真实 NuGet 凭据权限与外部源。`build.sh` 未在 Bash 中实跑，Windows PowerShell 5.1 下已执行；`dotnet` 的隔离包模式验证在临时副本完成，不改变完整工作区默认的项目模式。
+- 真实 GitHub Actions 的 `main` 构建与手动触发已成功运行，`SONAR_TOKEN` 的 SonarCloud CI 扫描已上传分析结果；2026-12-20 范围修复后 Quality Gate 已为 `OK`（见上节）。真实 `NUGET_API_KEY` / `NUGET_SOURCE` 发布，以及云端 PR、`dev`、`v*` tag 的触发矩阵仍未执行，发布路径仅由本机环境变量与临时本地目录源模拟。上线前仍需确认真实 NuGet 凭据权限与外部源。`build.sh` 未在 Bash 中实跑，Windows PowerShell 5.1 下已执行；`dotnet` 的隔离包模式验证在临时副本完成，不改变完整工作区默认的项目模式。
 - 独立本地包安装 smoke 只验证包引用、还原、运行与核心服务解析，不等于发布后完整功能、升级兼容或所有目标框架的安装验证。
 - 未做性能基准、长时间压力、进程崩溃、真实数据库/消息队列存储、生产日志系统脱敏审查。
 - 未执行旧应用自动迁移脚本；迁移为显式重设计，见 [从旧版迁移](migration-from-legacy.md)。

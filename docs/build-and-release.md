@@ -1,6 +1,6 @@
 # 构建、版本与发布
 
-本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` 构建与手动触发已验证成功（测试通过、上传测试/覆盖率 artifact，并用真实 `SONAR_TOKEN` 完成 SonarCloud 扫描和结果上传）；但 SonarCloud Quality Gate 当前仍为 `ERROR`（新增覆盖率 `14.7%` 低于 `80%`，新增安全评级 `4`，唯一安全漏洞来自未改动的 `Scorpio.Core`），云端 `dev`/tag 发布以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
+本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` 构建已通过，并用 `SONAR_TOKEN` 完成 SonarCloud 扫描；2026-12-20 修正覆盖率与扫描范围、补充边界测试后，SonarCloud 质量门禁为 `OK`，总体覆盖率 `87.4%`。云端 `dev`/tag 发布以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
 
 ## 入口与参数
 
@@ -36,11 +36,11 @@ Cake 参数使用 `--target=...`、`--configuration=...` 形式；`--configurati
 
 ### 测试与覆盖率
 
-`Test` 使用 `coverlet.runsettings`，以 XPlat Code Coverage 的 OpenCover 格式写入 `TestResults/**/coverage.opencover.xml`。随后 ReportGenerator 合并报告，生成 `.coverreports/index.html`。本地默认完成后会调用系统默认程序打开报告；自动化环境请传 `--openCoverage=false`。任一测试失败、没有覆盖率文件或 ReportGenerator 失败都会让构建失败。
+`Test` 使用 `coverlet.runsettings`，以 XPlat Code Coverage 的 OpenCover 格式写入 `TestResults/**/coverage.opencover.xml`。配置只包含 `Scorpio.Auditing` 与 `Scorpio.Auditing.AspNetCore` 两个自有产品程序集，排除测试工程及 CI 检出到同级目录的 `Scorpio.Core`。ReportGenerator 使用正向 `-assemblyfilters:+Scorpio.Auditing;+Scorpio.Auditing.AspNetCore`，因此 `.coverreports/index.html` 不再显示 Core 或测试基础设施。本地默认完成后会调用系统默认程序打开报告；自动化环境请传 `--openCoverage=false`。任一测试失败、没有覆盖率文件或 ReportGenerator 失败都会让构建失败。
 
 ### SonarCloud
 
-Sonar 阶段只读取环境变量 `SONAR_TOKEN`，不会把令牌拼到命令行或打印。项目键为 `project-scorpio_Scorpio.Auditing`，组织为 `project-scorpio`，OpenCover 报告路径同时写入 scanner 参数。PR 构建传入 `sonar.pullrequest.key`；在 GitHub Actions 上还会显式传入 `sonar.pullrequest.branch` 与 `sonar.pullrequest.base`（手动传入任一 PR 参数会关闭 scanner 的自动探测）；其他分支传入 `sonar.branch.name`。已在真实 GitHub Actions 中使用真实 `SONAR_TOKEN` 完成 `main` 扫描并上传分析结果（`ANALYSIS SUCCESSFUL`）；质量门禁当前未通过，详情见[验证记录](verification.md)。
+Sonar 阶段只读取环境变量 `SONAR_TOKEN`，不会把令牌拼到命令行或打印。项目键为 `project-scorpio_Scorpio.Auditing`，组织为 `project-scorpio`，OpenCover 报告路径同时写入 scanner 参数。`sonar.exclusions` 排除构建产物、工具目录与 CI 检出到同级目录的 `Scorpio.Core`，`sonar.coverage.exclusions` 排除没有 .NET 覆盖率语义的 `build.ps1`、`build.sh`、`build.cmd`。PR 构建传入 `sonar.pullrequest.key`；在 GitHub Actions 上还会显式传入 `sonar.pullrequest.branch` 与 `sonar.pullrequest.base`（手动传入任一 PR 参数会关闭 scanner 的自动探测）；非 PR 且分支不是 `main` 时才传入 `sonar.branch.name`，`main` 推送作为项目主分支分析。已在真实 GitHub Actions 中使用 `SONAR_TOKEN` 完成 `main` 扫描（`ANALYSIS SUCCESSFUL`）；2026-12-20 修复后质量门禁为 `OK`，详情见[验证记录](verification.md)。
 
 ## 依赖模式
 
@@ -105,5 +105,5 @@ workflow 在 `push` 到 `main`、`dev` 或 `v*` tag，以及面向 `main`、`dev
 
 1. 确认要发布的版本字段和依赖版本已更新，且 `Scorpio.Core` 对应 tag 可访问（或团队另外配置了发布版 Core 的 NuGet 源）。
 2. 本地运行 `./build.ps1 --openCoverage=false`，确认 19 个测试（核心 10 + ASP.NET Core 9）和 0 warning/0 error。
-3. 在 GitHub Actions 上确认 `Release` 构建输出、`.nuspec` 依赖版本、测试与覆盖率；配置 `SONAR_TOKEN` 后再检查 SonarCloud 质量门禁。
+3. 在 GitHub Actions 上确认 `Release` 构建输出、`.nuspec` 依赖版本、测试与覆盖率；配置 `SONAR_TOKEN` 后检查最新提交的 SonarCloud 质量门禁。2026-12-20 的真实 `main` 分析与门禁已通过。
 4. 先在 `dev` 分支验证每日包名与发布凭据，再由维护者推送 tag 触发正式预览包。当前预览版未上传任何公共源，实际发布仍需维护者配置密钥并执行。

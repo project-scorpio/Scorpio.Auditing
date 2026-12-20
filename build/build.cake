@@ -91,7 +91,11 @@ public class BuildService
         arguments.AppendQuoted("-reports:" + reportList);
         arguments.Append("-targetdir:.coverreports");
         arguments.Append("-reporttypes:Html");
-        arguments.Append("-assemblyfilters:-*Tests*");
+        // Include only the assemblies owned by this repository. Auditing
+        // compiles its sibling Core checkout from source, so the default
+        // ReportGenerator aggregation would otherwise mix Core's coverage
+        // into this repository's report.
+        arguments.Append("-assemblyfilters:+Scorpio.Auditing;+Scorpio.Auditing.AspNetCore");
         arguments.Append("-verbosity:Info");
         RunTool("dotnet", arguments, "ReportGenerator");
     }
@@ -220,7 +224,12 @@ public class BuildService
         arguments.Append("/d:sonar.host.url=https://sonarcloud.io");
         // SONAR_TOKEN is already in the environment and is intentionally never placed on the command line.
         arguments.Append("/d:sonar.cs.opencover.reportsPaths=TestResults/**/coverage.opencover.xml");
-        arguments.Append("/d:sonar.exclusions=**/bin/**,**/obj/**,**/artifacts/**,**/TestResults/**,**/.coverreports/**,**/.dotnet/**,**/tools/**");
+        // Auditing references the sibling Core checkout from source. That
+        // checkout is a separate repository with its own Sonar project, so
+        // exclude it here instead of reporting Core's files as Auditing code.
+        arguments.Append("/d:sonar.exclusions=**/bin/**,**/obj/**,**/artifacts/**,**/TestResults/**,**/.coverreports/**,**/.dotnet/**,**/tools/**,**/Scorpio.Core/**");
+        // Build scripts are CI tooling, not product code with .NET coverage.
+        arguments.Append("/d:sonar.coverage.exclusions=**/build.ps1,**/build.sh,**/build.cmd");
 
         if (_context.Environment.IsPullRequest)
         {
@@ -239,8 +248,12 @@ public class BuildService
                 }
             }
         }
-        else if (!string.IsNullOrWhiteSpace(_context.Environment.Branch))
+        else if (!string.IsNullOrWhiteSpace(_context.Environment.Branch)
+            && !string.Equals(_context.Environment.Branch, "main", StringComparison.OrdinalIgnoreCase))
         {
+            // A push to main is the project's main-branch analysis. Passing
+            // sonar.branch.name=main would turn it into a short-lived branch
+            // (and, on first analysis, leave the project's default named master).
             arguments.Append("/d:sonar.branch.name=" + _context.Environment.Branch);
         }
 

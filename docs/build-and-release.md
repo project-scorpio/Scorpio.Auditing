@@ -1,6 +1,6 @@
 # 构建、版本与发布
 
-本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` 构建已通过，并用 `SONAR_TOKEN` 完成 SonarCloud 扫描；2026-12-20 修正覆盖率与扫描范围、补充边界测试后，SonarCloud 质量门禁为 `OK`，总体覆盖率 `87.4%`。云端 `dev`/tag 发布以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
+本文说明 `Scorpio.Auditing` 两个包的本地构建、覆盖率、独立版本号和 GitHub Actions 发布流程。当前仍是预览阶段：真实 GitHub Actions 的 `main` 构建已通过，并用 `SONAR_TOKEN` 完成 SonarCloud 扫描；2026-12-20 修正覆盖率与扫描范围、补充边界测试后，SonarCloud 质量门禁为 `OK`，总体覆盖率 `85.5%`。云端 `dev`/tag 发布以及向 nuget.org、MyGet 的真实推送尚未执行，发布路径目前只由本机环境变量模拟与本地源推送验证。
 
 ## 入口与参数
 

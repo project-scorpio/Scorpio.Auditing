@@ -16,6 +16,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scorpio.Auditing.AspNetCore.Tests" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(UseLocalProjectReferences)' == 'true'">
     <ProjectReference Include="..\Scorpio.Auditing\Scorpio.Auditing.csproj" />
   </ItemGroup>

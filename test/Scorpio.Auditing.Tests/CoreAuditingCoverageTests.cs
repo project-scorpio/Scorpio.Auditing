@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 using Scorpio.Auditing;
 using Scorpio.Aspects;
@@ -151,6 +153,131 @@ namespace Scorpio.Auditing.Tests
             recorder.TypePredicate(typeof(CoveragePlainTarget)).ShouldBeFalse();
         }
 
+        [Fact]
+        public void Constructors_ValidateDependencies()
+        {
+            var options = Microsoft.Extensions.Options.Options.Create(new AuditingOptions());
+            var provider = new ProbeAmbientProvider();
+            var contributors = Array.Empty<IAuditContributor>();
+            var store = new NoopAuditStore();
+            var services = new EmptyServiceProvider();
+            var info = new AuditInfo();
+
+            RejectsNull(() => new AuditingInterceptor(null, provider, new JsonAuditSerializer(), NullLogger<AuditingInterceptor>.Instance));
+            RejectsNull(() => new AuditingInterceptor(options, null, new JsonAuditSerializer(), NullLogger<AuditingInterceptor>.Instance));
+            RejectsNull(() => new AuditingInterceptor(options, provider, null, NullLogger<AuditingInterceptor>.Instance));
+            RejectsNull(() => new AuditingInterceptor(options, provider, new JsonAuditSerializer(), null));
+
+            RejectsNull(() => new AuditingManager(null, provider, contributors, store, services, NullLogger<AuditingManager>.Instance));
+            RejectsNull(() => new AuditingManager(options, null, contributors, store, services, NullLogger<AuditingManager>.Instance));
+            RejectsNull(() => new AuditingManager(options, provider, null, store, services, NullLogger<AuditingManager>.Instance));
+            RejectsNull(() => new AuditingManager(options, provider, contributors, null, services, NullLogger<AuditingManager>.Instance));
+            RejectsNull(() => new AuditingManager(options, provider, contributors, store, null, NullLogger<AuditingManager>.Instance));
+            RejectsNull(() => new AuditingManager(options, provider, contributors, store, services, null));
+
+            RejectsNull(() => new AuditContributionContext(null, info));
+            RejectsNull(() => new AuditContributionContext(services, null));
+
+            var manager = CreateManager(provider, NullLogger<AuditingManager>.Instance);
+            var defaults = new AuditScope(manager, null, info, null, store, services, NullLogger.Instance);
+            defaults.Info.ShouldBeSameAs(info);
+            RejectsNull(() => new AuditScope(manager, new AuditingOptions(), null, contributors, store, services, NullLogger.Instance));
+            RejectsNull(() => new AuditScope(null, new AuditingOptions(), info, contributors, store, services, NullLogger.Instance));
+            RejectsNull(() => new AuditScope(manager, new AuditingOptions(), info, contributors, null, services, NullLogger.Instance));
+            RejectsNull(() => new AuditScope(manager, new AuditingOptions(), info, contributors, store, null, NullLogger.Instance));
+            RejectsNull(() => new AuditScope(manager, new AuditingOptions(), info, contributors, store, services, null));
+        }
+
+        [Fact]
+        public void Scope_RejectsNullAmbientHandle()
+        {
+            var manager = CreateManager(new ProbeAmbientProvider(), NullLogger<AuditingManager>.Instance);
+            var scope = new AuditScope(manager, new AuditingOptions(), new AuditInfo(),
+                Array.Empty<IAuditContributor>(), new NoopAuditStore(), new EmptyServiceProvider(), NullLogger.Instance);
+
+            RejectsNull(() => scope.AttachAmbient(null));
+        }
+
+        [Fact]
+        public void Manager_FallsBackToDefaults_WhenOptionsValueIsNull()
+        {
+            var manager = new AuditingManager(new NullValueOptions(), new ProbeAmbientProvider(),
+                Array.Empty<IAuditContributor>(), new NoopAuditStore(), new EmptyServiceProvider(),
+                NullLogger<AuditingManager>.Instance);
+
+            using var scope = manager.BeginScope();
+
+            scope.Info.ApplicationName.ShouldNotBeNullOrWhiteSpace();
+            scope.Info.Id.ShouldNotBe(Guid.Empty);
+        }
+
+        [Fact]
+        public async Task Scope_DropsAllActions_WhenTheLimitIsZero()
+        {
+            var manager = CreateManager(new ProbeAmbientProvider(), NullLogger<AuditingManager>.Instance,
+                new AuditingOptions { ApplicationName = "Coverage", IsEnabled = true, MaxActionsPerScope = 0 });
+            using (var scope = manager.BeginScope())
+            {
+                scope.AddAction(new AuditActionInfo { TypeName = "Target", MethodName = "One" });
+
+                scope.Info.Actions.ShouldBeEmpty();
+                scope.Info.DroppedActions.ShouldBe(1);
+                (await scope.SaveAsync()).ShouldBe(AuditSaveResult.Skipped);
+            }
+        }
+
+        [Fact]
+        public void Collector_HandlesNullArgumentsAndASerializerThatIsUnavailable()
+        {
+            var method = Method<ParameterTarget>(nameof(ParameterTarget.Accept));
+            var options = new AuditingOptions { CaptureParameters = true, MaxParameterLength = 4096 };
+
+            AuditParameterCollector.Capture(method, null, options, new RecordingSerializer(), NullLogger.Instance)
+                .ShouldBe("{}");
+            AuditParameterCollector.Capture(method, new object[] { new CoverageSample { Name = "value" } },
+                options, null, NullLogger.Instance).ShouldBe(AuditParameterCollector.UnserializableJson);
+        }
+
+        [Fact]
+        public void Sanitizer_HandlesValueTypeContainersWithoutReferenceTracking()
+        {
+            var result = AuditValueSanitizer.Sanitize(new CoverageStruct { Value = "boxed" },
+                new AuditingOptions(), 0, new HashSet<object>(AuditReferenceEqualityComparer.Instance));
+
+            var values = result.ShouldBeOfType<Dictionary<string, object>>();
+            values["Value"].ShouldBe("boxed");
+        }
+
+        [Fact]
+        public void JsonSerializer_SerializesNull()
+        {
+            new JsonAuditSerializer().Serialize(null).ShouldBe("null");
+        }
+
+        [Fact]
+        public void Resolver_PrivateNullGuards_AreSafe()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var resolver = typeof(AuditedAttributeResolver);
+            var method = Method<CoverageAuditedTarget>(nameof(CoverageAuditedTarget.Work));
+            var explicitRule = resolver.GetMethod("GetMethodExplicitRule", flags);
+            var interfaceRule = resolver.GetMethod("GetInterfaceMethodRule", flags);
+            var sameMethod = resolver.GetMethod("AreSameMethod", flags);
+
+            explicitRule.Invoke(null, new object[] { null }).ShouldBeNull();
+            interfaceRule.Invoke(null, new object[] { null, method }).ShouldBeNull();
+            interfaceRule.Invoke(null, new object[] { typeof(CoveragePlainTarget), null }).ShouldBeNull();
+            sameMethod.Invoke(null, new object[] { null, null }).ShouldBe(true);
+            sameMethod.Invoke(null, new object[] { method, null }).ShouldBe(false);
+            sameMethod.Invoke(null, new object[] { null, method }).ShouldBe(false);
+        }
+
+        private static void RejectsNull(Action action)
+        {
+            var exception = Should.Throw<ArgumentNullException>(action);
+            exception.ParamName.ShouldNotBeNullOrWhiteSpace();
+        }
+
         private static MethodInfo Method<T>(string name)
         {
             return typeof(T).GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -158,15 +285,26 @@ namespace Scorpio.Auditing.Tests
 
         private static AuditingManager CreateManager(
             IAmbientScopeProvider<IAuditScope> provider,
-            ILogger<AuditingManager> logger)
+            ILogger<AuditingManager> logger,
+            AuditingOptions options = null)
         {
             return new AuditingManager(
-                Microsoft.Extensions.Options.Options.Create(new AuditingOptions { ApplicationName = "Coverage", IsEnabled = true }),
+                Microsoft.Extensions.Options.Options.Create(options ?? new AuditingOptions { ApplicationName = "Coverage", IsEnabled = true }),
                 provider,
                 Array.Empty<IAuditContributor>(),
                 new NoopAuditStore(),
                 new EmptyServiceProvider(),
                 logger);
+        }
+
+        private sealed class NullValueOptions : IOptions<AuditingOptions>
+        {
+            public AuditingOptions Value => null;
+        }
+
+        private struct CoverageStruct
+        {
+            public string Value { get; set; }
         }
 
         private sealed class RecordingLogger<T> : ILogger<T>

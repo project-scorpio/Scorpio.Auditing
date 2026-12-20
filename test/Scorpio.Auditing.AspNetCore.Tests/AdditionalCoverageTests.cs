@@ -4,10 +4,12 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 using Scorpio.Auditing;
@@ -90,6 +92,49 @@ namespace Scorpio.Auditing.AspNetCore.Tests
                 entry.Level == LogLevel.Warning && entry.Message.Contains("Failed to record MVC auditing action"));
             logger.Entries.ShouldContain(entry =>
                 entry.Level == LogLevel.Warning && entry.Message.Contains("Failed to record a handled MVC exception"));
+        }
+
+        [Fact]
+        public void Components_RejectNullDependencies()
+        {
+            using var provider = new ServiceCollection()
+                .AddScorpioAuditing()
+                .BuildServiceProvider();
+            var manager = provider.GetRequiredService<IAuditingManager>();
+            var options = Microsoft.Extensions.Options.Options.Create(new AuditingOptions());
+            var serializer = new JsonAuditSerializer();
+            var actionLogger = NullLogger<AuditingActionFilter>.Instance;
+            var pageLogger = NullLogger<AuditingPageFilter>.Instance;
+            var middlewareLogger = NullLogger<AuditingMiddleware>.Instance;
+            RequestDelegate next = _ => Task.CompletedTask;
+
+            Should.Throw<ArgumentNullException>(() => new AuditingActionFilter(null, options, serializer, actionLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingActionFilter(manager, null, serializer, actionLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingActionFilter(manager, options, null, actionLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingActionFilter(manager, options, serializer, null));
+
+            Should.Throw<ArgumentNullException>(() => new AuditingPageFilter(null, options, serializer, pageLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingPageFilter(manager, null, serializer, pageLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingPageFilter(manager, options, null, pageLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingPageFilter(manager, options, serializer, null));
+
+            Should.Throw<ArgumentNullException>(() => new AuditingMiddleware(null, middlewareLogger));
+            Should.Throw<ArgumentNullException>(() => new AuditingMiddleware(next, null));
+            Should.Throw<ArgumentNullException>(() => new HttpContextCurrentPrincipalAccessor(null));
+        }
+
+        [Fact]
+        public void FilterHelpers_UsesMissingArgumentsAsNull_WhenCapturingParameters()
+        {
+            var action = AuditingFilterHelpers.CreateAction(
+                new FilterCoverageTarget(),
+                typeof(FilterCoverageTarget).GetMethod(nameof(FilterCoverageTarget.Save)),
+                new Dictionary<string, object>(),
+                new AuditingOptions { CaptureParameters = true },
+                new JsonAuditSerializer(),
+                NullLogger.Instance);
+
+            action.Parameters.ShouldBe("{\"value\":null}");
         }
 
         private sealed class RecordingLogger<T> : ILogger<T>
